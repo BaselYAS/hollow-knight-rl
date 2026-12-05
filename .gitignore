@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+runs/
+out/
+*.pt
+*.pth
+*.mjpeg
+*.mp4
+mod/HkGym/bin/
+mod/HkGym/obj/

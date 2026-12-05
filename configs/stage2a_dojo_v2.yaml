@@ -1,0 +1,97 @@
+# v2 (30 Nov 22:xx): same as stage2a_dojo but gentler: lr 1e-4, target_kl 0.03, ent_boost 0.01 (v1 collapsed: reward -32%, exams 0/5)
+# Stage 2a FINAL "Dojo". Warm start from runs/stage1e_ratio/last.pt (--init-from).
+# Every training slot is a DOJO slot (Knight + Hornet can't die, mod flag), 60 game-s slots (truncation, bootstrapped),
+# consecutive slots CONTINUE the same fight (no scene reload, the reward chain runs on). Chain reward only.
+# No mode input (stage 1e's exact input size -> plain warm start). Exam = real 5-mask argmax fight every 20th slot.
+seed: 0
+threads: 4
+device: auto             # cuda (trained on an RTX 3050 laptop GPU) if torch has CUDA, else cpu
+run_dir: runs/stage2a_dojo_v2
+total_steps: 3000000
+save_every: 10            # updates
+env:
+  frame_skip: 4
+  max_episode_steps: 1800  # REAL (exam) fights: 2 min game time at 15 Hz -> truncation (bootstrapped), not loss
+  loadout:
+    scene: GG_Hornet_1      # Hall of Gods Hornet Protector
+    boss_level: 0           # 0 = Attuned
+    masks: 5
+    soul: 0
+    nail_level: 4           # Pure Nail (21 dmg)
+    dash: true
+    claw: false
+    wings: false
+    fireball: 0
+    charms: [25, 32, 13, 18]  # Unbreakable Strength(25, needs fragileStrength_unbreakable - see report) + Quick Slash + Mark of Pride + Longnail = 11 notches
+    unbreakable_strength: true
+    arena_xmin: 14.0        # arena rect = vision view + out-of-arena guard (Hornet arena)
+    arena_xmax: 40.0
+    arena_ymin: 27.0
+    arena_ymax: 46.0
+    vis_mask_mode: fighters_only  # vision cam: fighter/attack layers only (no Default-0 leaves/floor-edge, UI, Terrain FX, Grass); floor+walls drawn as lines
+model:
+  variant: full            # full = 86 numbers; lean = non-spatial numbers only
+  use_image: true
+  hornet_crop: true
+  fight_timer: true        # +1 input (fight seconds/120); reward depends on time        # UPDATE 4: 2x32x32 Hornet pose crop branch
+  mode_input: false        # stage 2a final: NO mode input -> same input size as stage 1e (plain warm start)
+  conv_channels: [32, 64, 64]
+  cnn_out: 256
+  mlp_hidden: 128
+  hidden: 256
+reward:                    # stage 2a final - the ONLY reward:
+  mode: chain              # each hit = base + alpha * hit_count; alpha = clamp(1 - gap/alpha_window_s, 0, 1)
+  chain:
+    base: 10.0             # every hit (one damage event on Hornet) pays at least this
+    cap: 20                # hit_count +1 per hit BEFORE scoring, capped here -> max 30 per hit
+    timeout_s: 2.0         # chain (hit_count) -> 0 after 2.0 game-s without a hit (no pause when Hornet runs away) or when hit
+    alpha_window_s: 2.0    # gap 0 -> alpha 1, gap 1 s -> 0.5, gap >= 2 s (or first hit of a chain) -> 0
+                           # no penalties, no win bonus, no death term
+dojo:
+  enabled: true
+  real_every: 0            # 0 = DOJO 24/7: every training slot is a dojo slot (no real training fights)
+  episode_s: 60.0          # slot length in game seconds (900 steps) -> truncation (bootstrapped)
+  continuous: true         # next slot continues the same fight (no reset; chain state kept). Fresh reset only after an
+                           # exam, a crash or out-of-arena.
+  slot_timer: true         # fight-timer input counts from the slot start (0..0.5), like the start of a real fight
+  random_start: false      # only used on fresh resets
+  start_x_range: [17.0, 37.0]
+exam:
+  enabled: true
+  every: 20                # every 20th dojo slot -> one REAL fight with the argmax policy (no learning) -> exam.csv
+rnd:
+  enabled: false
+  coef: 0.01
+detector:
+  min_kill_time: 15.0      # s; r2 honest kill with this-ish build took 22.8 s
+  hornet_idle_s: 8.0
+  end_on_oob: true
+ppo:
+  target_kl: 0.03          # stop an update early if the policy moves too far (v1 sat at KL ~0.1 and collapsed)
+  lr: 0.0001
+  lr_decay: true
+  n_steps: 2048
+  minibatch: 256
+  epochs: 4
+  gamma: 0.995   # was 0.99 (plan ~13 s ahead)
+  gae_lambda: 0.95
+  clip: 0.2
+  vf_coef: 0.5
+  ent_coef: 0.008           # v2: continue from where 1e ended (~0.0075 at 2.05M/3M); v1 restarted at 0.02-0.03 = big entropy jump
+  ent_coef_end: 0.004
+  max_grad_norm: 0.5
+  critic_warmup_updates: 15 # stage 2a: first 15 updates train only the value head (policy + obs normaliser frozen)
+  ent_boost: 0.0            # v2: no boost (v1 boost 0.03 + reset schedule pushed a settled policy too hard)
+  ent_boost_updates: 150
+  vnorm_reset: true         # new reward scale -> value normaliser re-learns its mean/std from the first rollout
+recording:
+  every_n_episodes: 200
+  record_new_best: true
+  record_first_win: true
+  replay_tries: 5
+  blackbox: true
+  blackbox_seconds: 30
+  blackbox_height: 360
+  replay_inline: false     # flagged re-runs are queued, never pause training
+  obs_enabled: false       # r3b: OBS HK-RL profile not set up yet (see questions.md)
+  obs: {host: localhost, port: 4455}

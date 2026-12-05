@@ -1,0 +1,35 @@
+# Stage 4 "two masks".
+# Same as stage 3 (3 masks, vec2) except: Knight has 2 masks, NEW run dir, warm start from runs/stage3_3masks/last.pt
+# (--init-from), fresh 3M-step schedule (lr 1e-4 -> 0, ent 0.008 -> 0.004, like stage 3's start),
+# critic warm-up 15 updates + value-normaliser reset (base).
+base: stage3_3masks.yaml
+run_dir: runs/stage4_2masks
+total_steps: 8000000   # continue 2 masks past 3M (was 3000000)
+env:
+  num_envs: 2
+  loadout:
+    scene: GG_Hornet_1
+    boss_level: 0
+    masks: 2
+    soul: 0
+    nail_level: 4
+    dash: true
+    claw: false
+    wings: false
+    fireball: 0
+    charms: [25, 32, 13, 18]
+    unbreakable_strength: true
+    arena_xmin: 14.0
+    arena_xmax: 40.0
+    arena_ymin: 27.0
+    arena_ymax: 46.0
+    vis_mask_mode: fighters_only
+speed:
+  screen: {width: 640, height: 360, mode: windowed}
+# continue 2 masks for 2M more steps. lr/ent rescaled so at the resume step (3.0M) lr = 2.5e-5,
+# ent = 0.0045 (gentle, like the end of the run that worked), both decaying to 0 / 0.004 at 5M.
+ppo:
+  lr: 0.000022
+  ent_coef: 0.00433
+# stay on 2 masks (no 1-mask stage was run). 5M -> 8M so it doesn't stop by itself overnight. Bases rescaled:
+# at ~4.4M (the 22:00 restart that loads this) lr = ~1e-5 and ent = ~0.00415, as now, then a slow fade.

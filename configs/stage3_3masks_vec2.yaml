@@ -1,0 +1,17 @@
+# Stage 3 with TWO game instances (vec2). Everything = stage3_3masks.yaml except:
+#   env.num_envs 2 -> train.py's train_vec: instance 1 = Steam game (port 52525), instance 2 = HK2_DIR
+#                     (port 52526, vecctl.py); one batched policy forward for both; rollout 2 x 1024 = the same 2048 batch.
+#   speed.screen   -> both game windows 640x360 windowed while training (the mod restores the resolution on disconnect;
+#                     the observation does not depend on the window). Delete the speed section to keep the old window.
+# run_dir is the SAME as stage 3 (resumes runs/stage3_3masks/last.pt).
+base: stage3_3masks.yaml
+env:
+  num_envs: 2
+speed:
+  screen: {width: 640, height: 360, mode: windowed}
+# run overnight. total_steps 3M -> 4M so it doesn't stop at 3M (~02:30). lr/ent bases rescaled so the
+# values at the resume step (2,275,198) stay EXACTLY as before (lr 2.416e-5, ent 0.00497) and just decay slower.
+total_steps: 4000000
+ppo:
+  lr: 0.00005604
+  ent_coef: 0.006242

@@ -1,0 +1,8 @@
+numpy
+torch
+gymnasium
+pyyaml
+pytest
+# optional
+tensorboard      # training curves
+obsws-python     # OBS recording of wins (--obs)

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>HkGym</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <!-- Your Hollow Knight folder: dotnet build -p:GameDir="..." or set HK_GAME_DIR (build_mod.py passes it). -->
+    <GameDir Condition="'$(GameDir)'==''">$(HK_GAME_DIR)</GameDir>
+    <Managed>$(GameDir)\hollow_knight_Data\Managed</Managed>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Managed)\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="$(Managed)\MMHOOK_Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Managed)\MonoMod.RuntimeDetour.dll" Private="false" />
+    <Reference Include="$(Managed)\MonoMod.Utils.dll" Private="false" />
+    <Reference Include="$(Managed)\PlayMaker.dll" Private="false" />
+    <Reference Include="$(Managed)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine*.dll" Private="false" />
+  </ItemGroup>
+</Project>

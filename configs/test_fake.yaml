@@ -1,0 +1,52 @@
+# Fake-backend test config (no game needed). Self-contained: older stage settings merged in.
+seed: 0
+threads: 2
+device: auto
+run_dir: runs/test_fake
+total_steps: 384
+save_every: 1
+env:
+  frame_skip: 4
+  max_episode_steps: 100
+  loadout:
+    scene: GG_Hornet_1
+    boss_level: 0
+    masks: 5
+    soul: 0
+    nail_level: 4
+    dash: true
+    claw: false
+    wings: false
+    fireball: 0
+    charms: [25, 32, 13, 18]
+    unbreakable_strength: true
+    arena_xmin: 14.0
+    arena_xmax: 40.0
+    arena_ymin: 27.0
+    arena_ymax: 46.0
+    vis_mask_mode: fighters_only
+model:
+  variant: full
+  use_image: true
+  hornet_crop: true
+  conv_channels: [32, 64, 64]
+  cnn_out: 256
+  mlp_hidden: 128
+  hidden: 256
+reward: {damage: 10.0, mask_lost: -1.0, win: 10.0, death: -5.0, step: -0.001, weird: -1.0}
+rnd: {enabled: false, coef: 0.01}
+detector: {min_kill_time: 15.0, hornet_idle_s: 8.0, end_on_oob: true}
+ppo: {lr: 0.00025, lr_decay: true, n_steps: 128, minibatch: 64, epochs: 2, gamma: 0.99, gae_lambda: 0.95, clip: 0.2, vf_coef: 0.5,
+  ent_coef: 0.02, ent_coef_end: 0.005, max_grad_norm: 0.5}
+recording:
+  every_n_episodes: 2
+  record_new_best: true
+  record_first_win: true
+  replay_tries: 5
+  blackbox: true
+  blackbox_seconds: 30
+  blackbox_height: 360
+  replay_inline: false
+  obs_enabled: false
+  obs: {host: localhost, port: 4455}
+fake: {seed: 0, hornet_hp: 300}

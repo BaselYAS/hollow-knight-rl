@@ -1,0 +1,65 @@
+# Fake-backend test config (no game needed). Self-contained: older stage settings merged in.
+seed: 0
+threads: 4
+device: auto
+run_dir: runs/test_stage2a_fake
+total_steps: 3000000
+save_every: 10
+env:
+  frame_skip: 4
+  max_episode_steps: 1800
+  loadout:
+    scene: GG_Hornet_1
+    boss_level: 0
+    masks: 5
+    soul: 0
+    nail_level: 4
+    dash: true
+    claw: false
+    wings: false
+    fireball: 0
+    charms: [25, 32, 13, 18]
+    unbreakable_strength: true
+    arena_xmin: 14.0
+    arena_xmax: 40.0
+    arena_ymin: 27.0
+    arena_ymax: 46.0
+    vis_mask_mode: fighters_only
+model:
+  variant: full
+  use_image: true
+  hornet_crop: true
+  fight_timer: true
+  mode_input: true
+  conv_channels: [32, 64, 64]
+  cnn_out: 256
+  mlp_hidden: 128
+  hidden: 256
+reward:
+  mode: combo
+  combo: {base: 1.0, ref_dmg: 0, a: 0.1, b: 0.05, k: 0.0, combo_cap: 15.0, clean_cap: 20, combo_timeout_s: 2.0, quick_w: 1.0,
+    quick_floor_s: 0.25, quick_cap: 2.0, win_per_mask: 5.0}
+dojo:
+  enabled: true
+  real_every: 4
+  episode_s: 15.0
+  random_start: false
+  start_x_range: [17.0, 37.0]
+exam: {enabled: true, every: 3}
+rnd: {enabled: false, coef: 0.01}
+detector: {min_kill_time: 15.0, hornet_idle_s: 8.0, end_on_oob: true}
+ppo: {lr: 0.00025, lr_decay: true, n_steps: 2048, minibatch: 256, epochs: 4, gamma: 0.995, gae_lambda: 0.95, clip: 0.2, vf_coef: 0.5,
+  ent_coef: 0.02, ent_coef_end: 0.005, max_grad_norm: 0.5, critic_warmup_updates: 15, ent_boost: 0.03, ent_boost_updates: 150,
+  vnorm_reset: true}
+recording:
+  every_n_episodes: 200
+  record_new_best: true
+  record_first_win: true
+  replay_tries: 5
+  blackbox: true
+  blackbox_seconds: 30
+  blackbox_height: 360
+  replay_inline: false
+  obs_enabled: false
+  obs: {host: localhost, port: 4455}
+fake: {seed: 0, hornet_hp: 300}

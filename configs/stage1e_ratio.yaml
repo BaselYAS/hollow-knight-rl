@@ -1,0 +1,74 @@
+# Stage 1e (from stage1d last.pt): glass cannon vs Hall of Gods Hornet (Attuned), v1-full observation, frame-skip 4 (15 Hz)
+seed: 0
+threads: 4
+device: auto             # cuda (trained on an RTX 3050 laptop GPU) if torch has CUDA, else cpu
+run_dir: runs/stage1e_ratio
+total_steps: 3000000
+save_every: 10            # updates
+env:
+  frame_skip: 4
+  max_episode_steps: 1800  # 2 min game time at 15 Hz -> truncation (bootstrapped), not loss
+  loadout:
+    scene: GG_Hornet_1      # Hall of Gods Hornet Protector
+    boss_level: 0           # 0 = Attuned
+    masks: 5
+    soul: 0
+    nail_level: 4           # Pure Nail (21 dmg)
+    dash: true
+    claw: false
+    wings: false
+    fireball: 0
+    charms: [25, 32, 13, 18]  # Unbreakable Strength(25, needs fragileStrength_unbreakable - see report) + Quick Slash + Mark of Pride + Longnail = 11 notches
+    unbreakable_strength: true
+    arena_xmin: 14.0        # arena rect = vision view + out-of-arena guard (Hornet arena)
+    arena_xmax: 40.0
+    arena_ymin: 27.0
+    arena_ymax: 46.0
+    vis_mask_mode: fighters_only  # vision cam: fighter/attack layers only (no Default-0 leaves/floor-edge, UI, Terrain FX, Grass); floor+walls drawn as lines
+model:
+  variant: full            # full = 86 numbers; lean = non-spatial numbers only
+  use_image: true
+  hornet_crop: true
+  fight_timer: true        # +1 input (fight seconds/120); reward depends on time        # UPDATE 4: 2x32x32 Hornet pose crop branch
+  conv_channels: [32, 64, 64]
+  cnn_out: 256
+  mlp_hidden: 128
+  hidden: 256
+reward:                    # ONLY two metrics - damage per second + damage per mask
+  ratio:
+    w_dps: 3.0             # x dmg / max(t, t_floor_s)  
+    w_dpm: 1.0             # x dmg / (masks lost + 1)   (+1: no divide-by-zero for "poke once and hide")
+    t_floor_s: 10.0        # a single hit in the first second can't fake a huge DPS
+    win_per_mask: 50.0     # on a WIN only, +50 score per mask left (1 left +50 ... 3 left +150)
+    scale: 0.1             # per-step reward = scale x change in fight score (sum = scale x final score)
+rnd:
+  enabled: false
+  coef: 0.01
+detector:
+  min_kill_time: 15.0      # s; r2 honest kill with this-ish build took 22.8 s
+  hornet_idle_s: 8.0
+  end_on_oob: true
+ppo:
+  lr: 0.00025
+  lr_decay: true
+  n_steps: 2048
+  minibatch: 256
+  epochs: 4
+  gamma: 0.995   # was 0.99 (plan ~13 s ahead)
+  gae_lambda: 0.95
+  clip: 0.2
+  vf_coef: 0.5
+  ent_coef: 0.02            # higher entropy early -> linearly to ent_coef_end
+  ent_coef_end: 0.005
+  max_grad_norm: 0.5
+recording:
+  every_n_episodes: 200
+  record_new_best: true
+  record_first_win: true
+  replay_tries: 5
+  blackbox: true
+  blackbox_seconds: 30
+  blackbox_height: 360
+  replay_inline: false     # flagged re-runs are queued, never pause training
+  obs_enabled: false       # r3b: OBS HK-RL profile not set up yet (see questions.md)
+  obs: {host: localhost, port: 4455}

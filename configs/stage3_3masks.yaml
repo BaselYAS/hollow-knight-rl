@@ -1,0 +1,95 @@
+# Stage 3 "three masks". REAL fights only, Hornet 900 HP, Knight 3 masks.
+# ends the fight. Reward = stage 2a's per-hit chain formula + a time-to-kill bonus on a WIN only.
+# Warm start from runs/stage2a_dojo_v2/last.pt (--init-from). Gentle settings like 2a v2.
+seed: 0
+threads: 4
+device: auto             # cuda (trained on an RTX 3050 laptop GPU) if torch has CUDA, else cpu
+run_dir: runs/stage3_3masks
+total_steps: 3000000
+save_every: 10            # updates
+env:
+  frame_skip: 4
+  check_masks: true         # stage 3: reset obs must show max_hp = hp = loadout masks, else stop (RuntimeError)
+  max_episode_steps: 1800  # REAL fights: 2 min game time at 15 Hz -> truncation (bootstrapped), not loss
+  loadout:
+    scene: GG_Hornet_1      # Hall of Gods Hornet Protector
+    boss_level: 0           # 0 = Attuned
+    masks: 3                # start at 3 masks (~47% wins from exam data), step down at 60-70% wins
+    soul: 0
+    nail_level: 4           # Pure Nail (21 dmg)
+    dash: true
+    claw: false
+    wings: false
+    fireball: 0
+    charms: [25, 32, 13, 18]  # Unbreakable Strength(25, needs fragileStrength_unbreakable) + Quick Slash + Mark of Pride + Longnail = 11 notches
+    unbreakable_strength: true
+    arena_xmin: 14.0        # arena rect = vision view + out-of-arena guard (Hornet arena)
+    arena_xmax: 40.0
+    arena_ymin: 27.0
+    arena_ymax: 46.0
+    vis_mask_mode: fighters_only  # vision cam: fighter/attack layers only (no Default-0 leaves/floor-edge, UI, Terrain FX, Grass); floor+walls drawn as lines
+model:
+  variant: full            # full = 86 numbers; lean = non-spatial numbers only
+  use_image: true
+  hornet_crop: true
+  fight_timer: true        # +1 input (fight seconds/120); reward depends on time        # UPDATE 4: 2x32x32 Hornet pose crop branch
+  mode_input: false        # same input size as stage 1e / 2a -> plain warm start from 2a v2
+  conv_channels: [32, 64, 64]
+  cnn_out: 256
+  mlp_hidden: 128
+  hidden: 256
+reward:                    # stage 3: stage 2a's chain reward + time-to-kill bonus on a win
+  mode: chain              # each hit = base + alpha * hit_count; alpha = clamp(1 - gap/alpha_window_s, 0, 1)
+  chain:
+    base: 10.0
+    cap: 20
+    timeout_s: 2.0         # chain -> 0 after 2.0 game-s without a hit or when the Knight is hit
+    alpha_window_s: 2.0
+    ttk_k: 300.0           # WIN only: ttk_bonus = ttk_k * ttk_ref_s / kill_time, capped at ttk_cap (loss -> 0)
+    ttk_ref_s: 30.0        # 30 s -> 100, 20 s -> 150, <= 12 s -> 250
+    ttk_cap: 600.0         # no penalties, no death term
+dojo:
+  enabled: false           # stage 3: REAL fights only (the mod's dojo flag is never sent)
+exam:
+  enabled: true
+  every: 20                # every 20th fight -> one more real 2-mask fight, argmax policy, no learning -> exam.csv
+  log_masks: true          # exam.csv gets a "masks" column (+ ttk_bonus)
+rnd:
+  enabled: false
+  coef: 0.01
+detector:
+  min_kill_time: 15.0      # s; r2 honest kill with this-ish build took 22.8 s
+  hornet_idle_s: 8.0
+  end_on_oob: true
+ppo:
+  target_kl: 0.05          # loosened 0.03 -> 0.05 (was flat ~40% wins); rollback point = ckpt before this
+  lr: 0.0001
+  lr_decay: true
+  n_steps: 2048
+  minibatch: 256
+  epochs: 4
+  gamma: 0.998   # 0.995 -> 0.998 (win/TTK 25 s ahead counts ~47% instead of ~15%)
+  gae_lambda: 0.95
+  clip: 0.2
+  vf_coef: 0.5
+  ent_coef: 0.008           # v2: continue from where 1e ended (~0.0075 at 2.05M/3M); v1 restarted at 0.02-0.03 = big entropy jump
+  ent_coef_end: 0.004
+  max_grad_norm: 0.5
+  critic_warmup_updates: 15 # first 15 updates train only the value head (value scale changes: wins now end fights)
+  ent_boost: 0.0            # v2: no boost (v1 boost 0.03 + reset schedule pushed a settled policy too hard)
+  ent_boost_updates: 150
+  vnorm_reset: true         # new return scale (fights end, ttk bonus) -> value normaliser re-learns its mean/std from the first rollout
+recording:
+  every_n_episodes: 0      # off (disk filled); only special wins get clips
+  record_new_best: false
+  record_first_win: false
+  win_media: false          # no outro / OBS replay / blackbox mjpeg on wins (blackbox filled 40 GB overnight)
+  win_ckpt: flawless        # keep weights only for flawless wins ...
+  win_ckpt_cap: 30          # ... newest 30 (regular ckpt_XXXXX.pt every 10 updates stay as before)
+  replay_tries: 5
+  blackbox: false           # off = +12% steps/s (19.3 -> 21.8); nothing uses it now
+  blackbox_seconds: 30
+  blackbox_height: 360
+  replay_inline: false     # flagged re-runs are queued, never pause training
+  obs_enabled: false       # r3b: OBS HK-RL profile not set up yet (see questions.md)
+  obs: {host: localhost, port: 4455}
